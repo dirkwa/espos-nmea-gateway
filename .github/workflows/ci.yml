@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   # The config generator rejects descriptors that would not fit NVS (key names
-  # are capped at 15 characters), so a bad can.json fails here rather than at
+  # are capped at 15 characters), so a bad descriptor fails here rather than at
   # someone's flash step. The generator lives inside espos_config.
   config-descriptor:
     runs-on: ubuntu-latest
@@ -31,7 +31,7 @@ jobs:
       - run: |
           python3 espos/components/espos_config/tools/espos_gen_config.py \
             --schema-out /tmp/schema.json --c-out /tmp/gen.c --h-out /tmp/keys.h \
-            main/config/can.json
+            main/config/can.json main/config/bridge.json
 
   firmware:
     runs-on: ubuntu-latest

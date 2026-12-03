@@ -10,6 +10,6 @@
      "title": "CAN RX pin", "description": "GPIO wired to the transceiver's RXD (CRX on most modules)."},
     {"name": "transmit", "type": "bool", "default": true, "restart_required": true,
      "title": "Send to the bus",
-     "description": "Write frames that signalk-server sends onto the bus. Off makes the gateway receive only, for a boat where nothing should ever originate frames from this device."}
+     "description": "Write frames that signalk-server sends onto the bus. Off makes the gateway receive only, for a boat where nothing should ever originate frames from this device. The bus bridge, when it is on, still carries frames over from the second bus; its filters decide which."}
   ]
 }
