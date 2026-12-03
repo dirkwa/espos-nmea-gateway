@@ -1,16 +1,19 @@
 # Building a bus bridge
 
-A bus bridge from an ESP32-C5 dev kit and two SN65HVD230 transceiver boards,
-as on the author's bench. The firmware side is in the README, under
-"Bridging a second bus".
+A design for a bus bridge from an ESP32-C5 dev kit and two SN65HVD230
+transceiver boards. It has not been built on hardware yet; the pins follow
+Espressif's C5 pinout and the transceiver board's schematic. The firmware
+side is in the README, under "Bridging a second bus".
 
 ![Wiring](bridge-wiring.svg)
 
 ## Parts
 
-* **An ESP32-C5 dev kit**, such as Espressif's ESP32-C5-DevKitC-1 or
-  Waveshare's ESP32-C5-WIFI6-KIT. An ESP32-C6 or -P4 works the same way; any
-  other ESP32 has only one CAN controller.
+* **An ESP32-C5 dev kit with 16 MB of flash**, such as Waveshare's
+  ESP32-C5-WIFI6-KIT-N16R4: the C5 release image uses the 16 MB partition
+  table, so a kit with 8 MB (Espressif's ESP32-C5-DevKitC-1-N8R8, say) needs
+  a build of its own. An ESP32-C6 (4 MB is enough) or -P4 works the same
+  way; any other ESP32 has only one CAN controller.
 * **Two SN65HVD230 transceiver boards.** Seengreat's
   [CAN HAT](https://seengreat.com/wiki/81/can-hat) is one: a bare
   SN65HVD230 with CANTX, CANRX, 3V3 and GND on one header and a jumper for its
@@ -39,8 +42,8 @@ off the C5's strapping pins (GPIO 2, 3, 7, 25, 26, 27, 28), the USB pins (13,
 GPIO numbers of the chip; where they sit on the header differs between kits,
 so check your kit's pinout.
 
-Power the transceivers from 3V3, never 5 V: their RX output drives the C5's
-pin directly, and the C5 takes 3.3 V at most.
+Power the SN65HVD230 boards from 3V3, never 5 V: their RX output drives the
+C5's pin directly, and the C5 takes 3.3 V at most.
 
 ## Termination
 
@@ -63,5 +66,7 @@ across.
 
 The two segments share the kit's ground, so this build joins them
 electrically. The Maretron NBE100 it stands in for isolates them. For that,
-use an isolated transceiver on bus B (an ADM3053, or an ISO1042 with an
-isolated DC/DC converter) and leave the boards' grounds apart.
+use an isolated transceiver on bus B, such as an ADM3053 (VCC from the kit's
+5V pin, VIO from 3V3) or an ISO1042 with an isolated DC/DC converter. Its
+logic side's ground goes to the kit's GND; its bus side's ground goes to bus
+B's NET-C and nowhere else, so the two segments share no conductor.
