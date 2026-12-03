@@ -120,7 +120,8 @@ direction. Use it to split a backbone into two segments, keep a chatty
 device's PGNs on its own side, or bring an engine's J1939 bus alongside.
 
 * **Wiring.** A second transceiver on two free GPIOs of its own, wired as
-  above. The second segment needs its own two terminators. For galvanic
+  above. [docs/bridge-wiring.md](docs/bridge-wiring.md) has a wiring diagram
+  for an ESP32-C5 with two SN65HVD230 boards. The second segment needs its own two terminators. For galvanic
   separation between the segments, as the NBE100 has, use an isolated
   transceiver (an ADM3053, or an ISO1042 with an isolated DC/DC converter) on
   the second bus.
