@@ -96,7 +96,7 @@ The bus runs at 250 kbit/s, which NMEA 2000 fixes; there is nothing to set.
    too.
 
 To keep the gateway from ever sending onto the bus, turn off **Send to the
-bus** on the **NMEA 2000 bus** settings page. It still acknowledges frames, as every node on a CAN bus does, but never sends one of its own.
+bus** on the **NMEA 2000 bus** settings page. It still acknowledges frames, as every node on a CAN bus does, but never sends one of its own; a bus bridge, when it is on, still carries frames over from its second bus.
 
 ## Is it working?
 
@@ -110,6 +110,49 @@ bus** on the **NMEA 2000 bus** settings page. It still acknowledges frames, as e
 
 The device log, under **Logs** in the web UI, says which pins it used and
 whether the bus is live.
+
+## Bridging a second bus
+
+On an ESP32-C5, -C6 or -P4, which have two CAN controllers, the gateway can
+also join a second CAN bus to the NMEA 2000 bus, as a Maretron NBE100 does:
+every frame one bus carries is sent on the other, with a filter per
+direction. Use it to split a backbone into two segments, keep a chatty
+device's PGNs on its own side, or bring an engine's J1939 bus alongside.
+
+* **Wiring.** A second transceiver on two free GPIOs of its own, wired as
+  above. The second segment needs its own two terminators. For galvanic
+  separation between the segments, as the NBE100 has, use an isolated
+  transceiver (an ADM3053, or an ISO1042 with an isolated DC/DC converter) on
+  the second bus.
+* **Settings.** Turn on **Bridge a second bus** on the **Bus bridge** page,
+  set its TX and RX pins (there is no default) and its bitrate, and restart.
+  Each direction has a mode: `pass_all`, `allow` (only what is listed
+  crosses) or `block` (everything but what is listed crosses), a list of
+  decimal PGNs and a list of source addresses. A frame is listed when its PGN
+  is in the PGN list and its source in the source list; an empty list matches
+  anything, but at least one list has to name something, so `allow` with both
+  lists empty passes only network management and `block` with both empty
+  blocks nothing. Filter changes apply as soon as they are saved.
+* **What always crosses.** Address claims, ISO requests and
+  acknowledgements, the transport protocol, group functions, heartbeats and
+  product information pass in every mode, so devices on both buses see one
+  network and never claim the same address.
+* **What the server sees.** The candump stream carries the NMEA 2000 bus,
+  which includes whatever the bridge carries over from the second bus.
+  **Send to the bus** governs the server's clients only.
+* **Never two bridges** between the same two buses: they pass every frame
+  round in a loop.
+
+A setting that does not parse (a PGN out of range, too many entries) closes
+that direction to everything but network management until it is fixed, and
+the log names the setting. `http://<device>/api/v1/bridge` shows the second
+bus and, per direction, the frames `forwarded`, `filtered` and `dropped`.
+`dropped` rising means the far bus is not taking frames: unplugged, not
+terminated, or busier than the near one.
+
+The bridge is store and forward, one frame at a time, so it adds about half
+a millisecond per frame and keeps each direction in order, which fast-packet
+messages need.
 
 ## Build
 
@@ -166,7 +209,9 @@ The repository needs:
 espos/               espOS submodule: WiFi, config, web UI, SignalK, OTA,
                      and components/espos_n2k, where the bus code lives
 main/main.cpp        pins from the settings, receiver + transmitter + server
+main/bridge_mode.cpp the second bus, its filters and /api/v1/bridge
 main/config/can.json the "NMEA 2000 bus" settings page
+main/config/bridge.json the "Bus bridge" settings page
 main/Kconfig.projbuild  the default pins per chip
 sdkconfig.defaults*  only what differs from espOS
 CMakeLists.txt       which espOS partition table each chip gets (4 or 16 MB)

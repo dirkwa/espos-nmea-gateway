@@ -14,9 +14,9 @@
  */
 #include <cinttypes>
 
+#include "bridge_mode.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
-#include "esp_private/esp_gpio_reserve.h"
 #include "espos.h"
 #include "espos_cfg_keys.h"
 #include "espos_config.h"
@@ -26,6 +26,7 @@
 #include "espos_n2k_api.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "pins.h"
 
 namespace {
 
@@ -35,32 +36,6 @@ const char* TAG = "nmea_gateway";
  * corrupts frames for everyone else by acknowledging at the wrong time. */
 constexpr uint32_t kBitrate = 250000;
 
-/* A pin from the settings, or the build's default for this chip when the
- * setting is -1. GPIO_NUM_NC when the pin cannot be used, which espos_n2k
- * answers by leaving the bus stopped with one log line.
- *
- * Pins the flash or PSRAM already use are refused rather than handed to the
- * TWAI driver: rerouting one of those takes the flash away from the CPU, and a
- * device that crashes at every boot can no longer be reached to put the
- * setting back. */
-gpio_num_t pin_from_config(const char* key, int build_default, bool output) {
-  int32_t pin = -1;
-  if (espos_config_get_i32(ESPOS_CFG_NS_CAN, key, &pin) != ESP_OK || pin < 0) {
-    pin = build_default;
-  }
-  const bool valid = output ? GPIO_IS_VALID_OUTPUT_GPIO(pin) : GPIO_IS_VALID_GPIO(pin);
-  if (!valid) {
-    ESP_LOGE(TAG, "can.%s: GPIO %" PRId32 " cannot be a CAN %s pin on this chip", key, pin,
-             output ? "TX" : "RX");
-    return GPIO_NUM_NC;
-  }
-  if (esp_gpio_is_reserved(BIT64(pin))) {
-    ESP_LOGE(TAG, "can.%s: GPIO %" PRId32 " belongs to the flash or PSRAM", key, pin);
-    return GPIO_NUM_NC;
-  }
-  return static_cast<gpio_num_t>(pin);
-}
-
 }  // namespace
 
 extern "C" void app_main(void) {
@@ -69,14 +44,17 @@ extern "C" void app_main(void) {
    * moment the transceiver sees traffic, server or not. */
   ESP_ERROR_CHECK(espos_start(nullptr));
 
-  gpio_num_t tx_pin = pin_from_config(ESPOS_CFG_CAN_TX_PIN, CONFIG_NMEA_GW_CAN_TX_GPIO, true);
-  gpio_num_t rx_pin = pin_from_config(ESPOS_CFG_CAN_RX_PIN, CONFIG_NMEA_GW_CAN_RX_GPIO, false);
+  gpio_num_t tx_pin = nmea_gw::pin_from_config(ESPOS_CFG_NS_CAN, ESPOS_CFG_CAN_TX_PIN,
+                                               CONFIG_NMEA_GW_CAN_TX_GPIO, true);
+  gpio_num_t rx_pin = nmea_gw::pin_from_config(ESPOS_CFG_NS_CAN, ESPOS_CFG_CAN_RX_PIN,
+                                               CONFIG_NMEA_GW_CAN_RX_GPIO, false);
   if (tx_pin != GPIO_NUM_NC && tx_pin == rx_pin) {
     ESP_LOGE(TAG, "CAN TX and RX are both GPIO %d", (int)tx_pin);
     tx_pin = rx_pin = GPIO_NUM_NC;
   }
   bool transmit = true;
   espos_config_get_bool(ESPOS_CFG_NS_CAN, ESPOS_CFG_CAN_TRANSMIT, &transmit);
+  const bool bridge = nmea_gw::bridge_enabled();
 
   /* static: the server keeps pointers to these, and all three outlive
    * app_main(). The device runs until it reboots. */
@@ -98,6 +76,14 @@ extern "C" void app_main(void) {
    * a client sends are dropped instead of written to the bus. */
   static espos_n2k::CandumpTcpServer server(&rx, transmit ? &tx : nullptr, {});
   server.start();
+
+  /* After the server, so a bridge that cannot start costs the bridge only.
+   * "Send to the bus" off keeps the server's clients off the bus; frames the
+   * bridge carries over from the second bus are the bridge's own setting, and
+   * it starts the transmitter itself once it knows it can run. */
+  if (bridge) {
+    nmea_gw::bridge_start(&rx, &tx, tx_pin, rx_pin);
+  }
 
   /* espos_start() has the web server up and rx is static, as the endpoint
    * needs. Without it the bus is fine but nobody can see that it is. */
