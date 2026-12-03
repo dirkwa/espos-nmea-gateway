@@ -222,20 +222,24 @@ void bridge_start(espos_n2k::TwaiReceiver* rx_a, espos_n2k::TwaiTransmitter* tx_
   const bool started_tx_a = !tx_a->running();
   if (started_tx_a) tx_a->start();
 
+  /* Published and subscribed before the filters are first read, so a save
+   * that lands in between is applied again rather than lost. */
   static Bridge bridge(rx_a, tx_a, &rx_b, &tx_b);
+  s_bridge = &bridge;
+  const bool subscribed = espos_config_subscribe(on_config_change, nullptr) == ESP_OK;
+  if (!subscribed) {
+    ESP_LOGW(TAG, "filter changes take effect after a restart");
+  }
   for (const DirectionKeys& d : kDirections) {
     bridge.set_filter(d.dir, filter_from_config(d));
   }
   const esp_err_t err = bridge.start();
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "bridge did not start: %s", esp_err_to_name(err));
+    if (subscribed) espos_config_unsubscribe(on_config_change, nullptr);
+    s_bridge = nullptr;
     if (started_tx_a) tx_a->stop();
     return;
-  }
-  s_bridge = &bridge;
-
-  if (espos_config_subscribe(on_config_change, nullptr) != ESP_OK) {
-    ESP_LOGW(TAG, "filter changes take effect after a restart");
   }
   ESP_LOGI(TAG, "bridging to a second bus on TX=%d RX=%d at %" PRId32 " kbit/s", (int)tx_pin,
            (int)rx_pin, kbit);
