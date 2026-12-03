@@ -68,7 +68,7 @@ extern "C" void app_main(void) {
   /* The receiver owns the bus; the transmitter attaches to what the receiver
    * brought up, so it starts second. */
   rx.start();
-  if (transmit || bridge) {
+  if (transmit) {
     tx.start();
   }
 
@@ -79,7 +79,8 @@ extern "C" void app_main(void) {
 
   /* After the server, so a bridge that cannot start costs the bridge only.
    * "Send to the bus" off keeps the server's clients off the bus; frames the
-   * bridge carries over from the second bus are the bridge's own setting. */
+   * bridge carries over from the second bus are the bridge's own setting, and
+   * it starts the transmitter itself once it knows it can run. */
   if (bridge) {
     nmea_gw::bridge_start(&rx, &tx, tx_pin, rx_pin);
   }

@@ -10,9 +10,7 @@
 
 namespace nmea_gw {
 
-/* True when the "bridge" settings ask for a second bus. Read before the first
- * bus's transmitter starts, because the bridge sends on it even when the
- * gateway's own candump clients may not. */
+/* True when the "bridge" settings ask for a second bus. */
 bool bridge_enabled();
 
 /* Brings up the second bus and the bridge to the first, with the filters from

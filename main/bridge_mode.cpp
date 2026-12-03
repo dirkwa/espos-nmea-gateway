@@ -9,6 +9,7 @@
  */
 #include "bridge_mode.h"
 
+#include <atomic>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -33,8 +34,10 @@ using espos_n2k::BridgeFilter;
 
 constexpr uint8_t kBusB = 1;
 
-Bridge* s_bridge = nullptr;
-const espos_n2k::TwaiReceiver* s_rx_b = nullptr;
+/* Set by bridge_start(), read on the web server's and the config writer's
+ * tasks. */
+std::atomic<Bridge*> s_bridge{nullptr};
+std::atomic<const espos_n2k::TwaiReceiver*> s_rx_b{nullptr};
 
 struct DirectionKeys {
   BridgeDirection dir;
@@ -88,17 +91,18 @@ BridgeFilter filter_from_config(const DirectionKeys& d) {
 /* Filters apply as soon as they are saved; only the pins and the bitrate
  * need a restart. Runs on the task that wrote the setting. */
 void on_config_change(const char* ns, const char* key, void*) {
-  if (!s_bridge || strcmp(ns, ESPOS_CFG_NS_BRIDGE) != 0) return;
+  Bridge* bridge = s_bridge.load();
+  if (!bridge || strcmp(ns, ESPOS_CFG_NS_BRIDGE) != 0) return;
   for (const DirectionKeys& d : kDirections) {
     if (strcmp(key, d.mode) == 0 || strcmp(key, d.pgns) == 0 || strcmp(key, d.sources) == 0) {
-      s_bridge->set_filter(d.dir, filter_from_config(d));
+      bridge->set_filter(d.dir, filter_from_config(d));
     }
   }
 }
 
-int print_direction(char* out, size_t size, const DirectionKeys& d) {
-  const BridgeFilter f = s_bridge->filter(d.dir);
-  const espos_n2k::BridgeCounters c = s_bridge->counters(d.dir);
+int print_direction(char* out, size_t size, const Bridge& bridge, const DirectionKeys& d) {
+  const BridgeFilter f = bridge.filter(d.dir);
+  const espos_n2k::BridgeCounters c = bridge.counters(d.dir);
   return snprintf(out, size,
                   "\"%s\":{\"mode\":\"%s\",\"pgns\":%u,\"sources\":%u,\"forwarded\":%" PRIu32
                   ",\"filtered\":%" PRIu32 ",\"dropped\":%" PRIu32 "}",
@@ -111,16 +115,31 @@ int print_direction(char* out, size_t size, const DirectionKeys& d) {
  * not acknowledging (unplugged, or bus off -- see "bus_b"). */
 esp_err_t get_bridge(httpd_req_t* req) {
   char json[512];
+  const espos_n2k::TwaiReceiver* rx_b = s_rx_b.load();
+  if (!rx_b) {
+    /* Turned on, but it never got as far as the second bus: the log says
+     * why (pins, bitrate, a chip with one controller). */
+    return espos_httpd_send_json(req, "200 OK", "{\"running\":false,\"bus_b\":null}");
+  }
+  Bridge* bridge = s_bridge.load();
   int n = snprintf(json, sizeof json,
                    "{\"running\":%s,\"bus_b\":{\"running\":%s,\"frames\":%" PRIu32
                    ",\"errors\":%" PRIu32 ",\"bus_off\":%" PRIu32 "}",
-                   s_bridge->running() ? "true" : "false",
-                   s_rx_b->bus_running() ? "true" : "false", s_rx_b->frames_received(),
-                   s_rx_b->error_count(), s_rx_b->bus_off_count());
+                   bridge && bridge->running() ? "true" : "false",
+                   rx_b->bus_running() ? "true" : "false", rx_b->frames_received(),
+                   rx_b->error_count(), rx_b->bus_off_count());
+  if (!bridge) {
+    n = n < 0 ? n : n + snprintf(json + n, sizeof json - n, "}");
+    if (n < 0 || n >= (int)sizeof json) {
+      return espos_httpd_send_error(req, "500 Internal Server Error", "overflow",
+                                    "status does not fit");
+    }
+    return espos_httpd_send_json(req, "200 OK", json);
+  }
   for (const DirectionKeys& d : kDirections) {
     if (n < 0 || n >= (int)sizeof json - 1) break;
     json[n++] = ',';
-    n += print_direction(json + n, sizeof json - n, d);
+    n += print_direction(json + n, sizeof json - n, *bridge, d);
   }
   if (n < 0 || n >= (int)sizeof json - 1) {
     return espos_httpd_send_error(req, "500 Internal Server Error", "overflow",
@@ -141,11 +160,23 @@ bool bridge_enabled() {
 
 void bridge_start(espos_n2k::TwaiReceiver* rx_a, espos_n2k::TwaiTransmitter* tx_a,
                   gpio_num_t a_tx_pin, gpio_num_t a_rx_pin) {
+  /* Registered before anything can fail, so a bridge that is on but not
+   * running says so instead of answering 404. */
+  static const httpd_uri_t uri = {
+      .uri = "/api/v1/bridge",
+      .method = HTTP_GET,
+      .handler = get_bridge,
+      .user_ctx = nullptr,
+  };
+  if (espos_httpd_register(&uri) != ESP_OK) {
+    ESP_LOGW(TAG, "GET /api/v1/bridge not registered");
+  }
+
   if (espos_n2k::kMaxBuses < 2) {
     ESP_LOGE(TAG, "this chip has one CAN controller; a bridge needs two (C5, C6, P4)");
     return;
   }
-  if (!rx_a->bus_running() || !tx_a->running()) {
+  if (!rx_a->bus_running()) {
     ESP_LOGE(TAG, "the NMEA 2000 bus is not running, so there is nothing to bridge");
     return;
   }
@@ -179,10 +210,17 @@ void bridge_start(espos_n2k::TwaiReceiver* rx_a, espos_n2k::TwaiTransmitter* tx_
   static espos_n2k::TwaiTransmitter tx_b(espos_n2k::TwaiTransmitterConfig{.bus = kBusB});
   rx_b.start();
   tx_b.start();
+  s_rx_b = &rx_b;
   if (!rx_b.bus_running() || !tx_b.running()) {
     ESP_LOGE(TAG, "second bus did not start on TX %d / RX %d", (int)tx_pin, (int)rx_pin);
     return;
   }
+
+  /* Started only now, so a bridge that cannot run leaves a receive-only
+   * gateway receive only. Stopped again if the bridge fails, for the same
+   * reason; the server holds no pointer to it then. */
+  const bool started_tx_a = !tx_a->running();
+  if (started_tx_a) tx_a->start();
 
   static Bridge bridge(rx_a, tx_a, &rx_b, &tx_b);
   for (const DirectionKeys& d : kDirections) {
@@ -191,22 +229,13 @@ void bridge_start(espos_n2k::TwaiReceiver* rx_a, espos_n2k::TwaiTransmitter* tx_
   const esp_err_t err = bridge.start();
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "bridge did not start: %s", esp_err_to_name(err));
+    if (started_tx_a) tx_a->stop();
     return;
   }
   s_bridge = &bridge;
-  s_rx_b = &rx_b;
 
   if (espos_config_subscribe(on_config_change, nullptr) != ESP_OK) {
     ESP_LOGW(TAG, "filter changes take effect after a restart");
-  }
-  static const httpd_uri_t uri = {
-      .uri = "/api/v1/bridge",
-      .method = HTTP_GET,
-      .handler = get_bridge,
-      .user_ctx = nullptr,
-  };
-  if (espos_httpd_register(&uri) != ESP_OK) {
-    ESP_LOGW(TAG, "GET /api/v1/bridge not registered");
   }
   ESP_LOGI(TAG, "bridging to a second bus on TX=%d RX=%d at %" PRId32 " kbit/s", (int)tx_pin,
            (int)rx_pin, kbit);

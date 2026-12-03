@@ -130,7 +130,9 @@ device's PGNs on its own side, or bring an engine's J1939 bus alongside.
   crosses) or `block` (everything but what is listed crosses), a list of
   decimal PGNs and a list of source addresses. A frame is listed when its PGN
   is in the PGN list and its source in the source list; an empty list matches
-  anything. Filter changes apply as soon as they are saved.
+  anything, but at least one list has to name something, so `allow` with both
+  lists empty passes only network management and `block` with both empty
+  blocks nothing. Filter changes apply as soon as they are saved.
 * **What always crosses.** Address claims, ISO requests and
   acknowledgements, the transport protocol, group functions, heartbeats and
   product information pass in every mode, so devices on both buses see one
