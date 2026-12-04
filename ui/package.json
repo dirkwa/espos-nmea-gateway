@@ -1,0 +1,26 @@
+{
+  "name": "nmea-gateway-ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "espOS web UI plus the gateway's own pages, built into the firmware image",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run typecheck && vite build && node scripts/gzip-dist.ts",
+    "typecheck": "tsc --noEmit",
+    "names": "node scripts/gen-pgn-names.ts",
+    "check": "npm run typecheck && vite build && node scripts/check-dist.ts"
+  },
+  "dependencies": {
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "2.10.6",
+    "@types/node": "^26.6.11",
+    "typescript": "6.0.3",
+    "vite": "8.4.0"
+  }
+}

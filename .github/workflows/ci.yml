@@ -33,6 +33,29 @@ jobs:
             --schema-out /tmp/schema.json --c-out /tmp/gen.c --h-out /tmp/keys.h \
             main/config/can.json main/config/bridge.json
 
+  # The Bridge page and espOS's pages, built into ui/dist-gz and committed so
+  # a firmware build needs no Node. A UI change, or an espOS bump, that forgot
+  # to rebuild it would ship the old page without anyone noticing.
+  web-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+        working-directory: ui
+      # Type-checks, builds and compares the unpacked files with the committed
+      # ones, so a Node whose zlib packs differently does not fail it.
+      - run: npm run check
+        working-directory: ui
+
   firmware:
     runs-on: ubuntu-latest
     strategy:

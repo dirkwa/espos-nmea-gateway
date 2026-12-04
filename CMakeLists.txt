@@ -25,8 +25,15 @@ endif()
 espos_project_prologue(NAME "nmea-gateway" PARTITIONS "${_partitions}"
                        COMPONENTS espos_n2k espos_eth)
 
+# The web UI is espOS's plus the gateway's Bridge page, built from ui/ and
+# committed as ui/dist-gz, so a firmware build needs no Node. Named before
+# project() so espos_httpd builds it into the app image and an OTA update
+# brings the page that matches the firmware; CI fails when the committed
+# bundle is older than its sources.
+idf_build_set_property(ESPOS_HTTPD_UI_DIR "${CMAKE_CURRENT_LIST_DIR}/ui/dist-gz")
+
 project(nmea_gateway)
 
-# The committed espOS web UI (espos/ui/dist-gz) -> LittleFS "storage" image,
-# flashed with `idf.py flash`. No Node step anywhere.
+# The same bundle in the LittleFS "storage" image, for a build with the embed
+# switched off.
 espos_project_ui_partition(NAME "nmea-gateway")

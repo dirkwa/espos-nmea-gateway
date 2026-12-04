@@ -163,6 +163,27 @@ jobs:
             echo "idf_moved=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The web UI bundle is built from espOS's UI sources plus ui/, so a new
+      # espOS changes it, and CI fails a bump whose committed bundle is stale.
+      # continue-on-error: an espOS whose UI no longer fits the Bridge page
+      # still gets its PR, which says so, and CI's web-ui job shows what broke.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.target.outputs.skip == 'false'
+        continue-on-error: true
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Rebuild the web UI
+        id: ui
+        if: steps.target.outputs.skip == 'false'
+        continue-on-error: true
+        working-directory: ui
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+
       # continue-on-error: a key whose App is not installed on this repository
       # answers 404, and the bump must still go out with the workflow token.
       - name: Get the App token for the PR
@@ -189,6 +210,7 @@ jobs:
           OLD_IDF: ${{ steps.bump.outputs.old_idf }}
           NEW_IDF: ${{ steps.bump.outputs.new_idf }}
           STALE: ${{ steps.bump.outputs.stale }}
+          UI_BUILT: ${{ steps.ui.outcome == 'success' }}
         run: |
           set -euo pipefail
           if [ "$APP_CONFIGURED" = true ] && [ "$AS_APP" != true ]; then
@@ -203,6 +225,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add espos .idf-version
+          # A failed build may have left dist-gz half written; the committed
+          # one stays, and the PR says it is stale.
+          if [ "$UI_BUILT" = true ]; then git add ui/dist-gz; fi
           # fix: so release-please cuts a patch release once this merges.
           git commit --quiet -m "fix: bump espOS to $TAG" \
             -m "Moves the espos submodule from $OLD_DESC to $TAG."
@@ -226,6 +251,12 @@ jobs:
               echo '```'
               echo "${STALE:-(none found)}"
               echo '```'
+              echo
+            fi
+            if [ "$UI_BUILT" != true ]; then
+              echo "### Web UI not rebuilt"
+              echo
+              echo "\`npm run build\` in \`ui/\` failed against this espOS, so \`ui/dist-gz\` is still the old bundle and the web-ui check fails. The run's log has the error; fix the Bridge page and rebuild on this branch."
               echo
             fi
             echo "### Checks"
