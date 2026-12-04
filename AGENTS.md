@@ -27,7 +27,17 @@ picks the pins, the components and the partition table per chip.
 ## Conventions
 
 - Angular conventional commits and PR titles, `type(scope): subject`, subject
-  lower case, at most 50 characters. PR titles become the release notes.
+  lower case, at most 50 characters. PR titles become the release notes:
+  release-please uses the notes GitHub generates, each PR with its author and
+  link, sorted by the label `scripts/label_by_title.sh` sets from the title's
+  type (`.github/release.yml`); `label-by-title.yml` runs it on each PR, and
+  `release-please.yml` on a fork's PR after the merge. Only feat, fix, perf,
+  refactor, revert, a breaking change or a `Release-As:` footer refreshes the
+  release PR; after a change to the release configuration, run
+  `release-please.yml` by hand. Mark a breaking change with `!` in the PR
+  title: the squash commit carries the branch commits, not the PR
+  description, so a `BREAKING CHANGE:` footer written only there labels the
+  PR but never bumps the major.
 - Branch names `feat/…`, `fix/…`, `docs/…`; never commit to `main`.
 - No AI attribution anywhere: no Co-Authored-By, no "Generated with".
 - No version bumps or tags by hand; release-please cuts releases.

@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: 2026 Dirk Wahrheit
+# SPDX-License-Identifier: Apache-2.0
+#
+# Labels each pull request from its Conventional Commit title, because
+# .github/release.yml sorts the release notes by label and a pull request
+# opened from the command line carries none. scripts/label_by_title.sh holds
+# the mapping.
+#
+# pull_request, not pull_request_target, which GitHub blocks on public
+# repositories by default from 2026-11-02. A fork's pull request gets a
+# read-only token that cannot label, so the job skips it; release-please.yml
+# labels it on the next push to main, before it writes the release notes.
+name: label by title
+
+on:
+  pull_request:
+    # reopened and synchronize too, so a run that failed or never started on
+    # open is made good by the next push. Those only label a pull request that
+    # has no managed label yet, so one set by hand stays.
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  label:
+    name: label from the title
+    # `edited` also fires for a base-branch change, which leaves the labels
+    # alone.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body)
+    # One run per pull request at a time: two overlapping runs would each read
+    # the labels, then each edit, and could leave two managed labels behind.
+    # Set on the job, after the condition above, so that a run the condition
+    # skips cannot cancel one that edits.
+    concurrency:
+      group: label-by-title-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The issues labels endpoint, which serves pull requests too, takes
+    # issues: write; pull-requests: write alone is not documented for it.
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # The script as the base branch has it, so a pull request's own edit of
+      # it never runs with this token, and a merged one still checks out.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts/label_by_title.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          if [ "$ACTION" = synchronize ] || [ "$ACTION" = reopened ]; then
+            scripts/label_by_title.sh --if-unlabelled "$NUMBER"
+          else
+            scripts/label_by_title.sh "$NUMBER"
+          fi
