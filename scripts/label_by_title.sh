@@ -44,6 +44,9 @@ wanted_label() {
   local conventional='^([a-z]+)(\([^)]*\))?(!?): '
   if [[ "$title" =~ $conventional ]]; then
     type="${BASH_REMATCH[1]}"; bang="${BASH_REMATCH[3]}"
+  elif [[ "$title" == 'Revert "'* ]]; then
+    # GitHub's Revert button, which the release gate lets through too.
+    type=revert
   fi
   case "$type" in
     feat) wanted=enhancement ;;

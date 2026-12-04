@@ -10,6 +10,7 @@
 # repositories by default from 2026-11-02. A fork's pull request gets a
 # read-only token that cannot label, so the job skips it; release-please.yml
 # labels it on the next push to main, before it writes the release notes.
+# Dependabot's runs get a read-only token as well and are skipped the same way.
 name: label by title
 
 on:
@@ -28,14 +29,16 @@ jobs:
     # alone.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' &&
       (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body)
     # One run per pull request at a time: two overlapping runs would each read
     # the labels, then each edit, and could leave two managed labels behind.
-    # Set on the job, after the condition above, so that a run the condition
-    # skips cannot cancel one that edits.
+    # Queued, not cancelled: a push's run only labels an unlabelled pull
+    # request, so cancelling the run of a title edit before it would lose the
+    # relabel.
     concurrency:
       group: label-by-title-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # The issues labels endpoint, which serves pull requests too, takes
