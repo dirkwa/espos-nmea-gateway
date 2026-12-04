@@ -43,7 +43,7 @@
     <text x="485" y="188">3V3</text><text x="485" y="213">GND</text>
     <text x="655" y="150" text-anchor="end">CANH</text><text x="655" y="190" text-anchor="end">CANL</text>
   </g>
-  <text class="s" x="560" y="238">120 Ω jumper: on</text>
+  <text class="s" x="485" y="238">120 Ω jumper: bus end only</text>
 
   <!-- HAT B -->
   <rect class="hat" x="470" y="330" width="200" height="190" rx="8"/>
@@ -54,7 +54,7 @@
     <text x="485" y="458">3V3</text><text x="485" y="483">GND</text>
     <text x="655" y="420" text-anchor="end">CANH</text><text x="655" y="460" text-anchor="end">CANL</text>
   </g>
-  <text class="s" x="560" y="508">120 Ω jumper: on</text>
+  <text class="s" x="485" y="508">120 Ω jumper: bus end only</text>
 
   <!-- logic wires A -->
   <path class="w tx" d="M290 253 H380 V133 H470"/>
@@ -73,7 +73,7 @@
   <text class="s" x="775" y="104">250 kbit/s</text>
   <g class="t"><text x="775" y="150">NET-H (white)</text><text x="775" y="190">NET-L (blue)</text></g>
   <text class="s" x="775" y="222">Bench: 120 Ω at the far end.</text>
-  <text class="s" x="775" y="238">Boat: a drop cable, no jumper.</text>
+  <text class="s" x="775" y="238">On a T / drop cable: jumper off.</text>
   <path class="w ch" d="M670 145 H760"/><path class="w cl" d="M670 185 H760"/>
 
   <!-- segment B -->
@@ -81,8 +81,8 @@
   <text class="t h" x="775" y="356">Bus B: second segment</text>
   <text class="s" x="775" y="374">NMEA 2000 or J1939</text>
   <g class="t"><text x="775" y="420">CAN H</text><text x="775" y="460">CAN L</text></g>
-  <text class="s" x="775" y="492">120 Ω at the far end too.</text>
-  <text class="s" x="775" y="508">Own NET-S/NET-C supply.</text>
+  <text class="s" x="775" y="492">Bench: 120 Ω at the far end.</text>
+  <text class="s" x="775" y="508">On a T / drop cable: jumper off.</text>
   <path class="w ch" d="M670 415 H760"/><path class="w cl" d="M670 455 H760"/>
 
   <!-- legend -->
