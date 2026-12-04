@@ -13,6 +13,7 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <memory>
 #include <new>
 
@@ -219,8 +220,8 @@ void bridge_start(espos_n2k::TwaiReceiver* rx_a, espos_n2k::TwaiTransmitter* tx_
       .handler = get_bridge_pgns,
       .user_ctx = nullptr,
   };
-  if (espos_httpd_register(&uri) != ESP_OK || espos_httpd_register(&pgns_uri) != ESP_OK) {
-    ESP_LOGW(TAG, "the bridge's endpoints are not all registered");
+  for (const httpd_uri_t* u : {&uri, &pgns_uri}) {
+    if (espos_httpd_register(u) != ESP_OK) ESP_LOGW(TAG, "GET %s not registered", u->uri);
   }
 
   if (espos_n2k::kMaxBuses < 2) {

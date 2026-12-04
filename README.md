@@ -194,7 +194,7 @@ machine, half the cores, `nice`/`ionice`.
 
 The web UI is espOS's (`espos/ui`) plus the Bridge page (`ui/src`), and the
 firmware embeds `ui/dist-gz`. After changing either, or moving the espOS
-submodule, rebuild it with Node 24 and commit the result; CI fails when the
+submodule, rebuild it and commit the result; CI fails when the
 committed bundle is stale, and the espOS tracking PRs rebuild it themselves.
 
 ```sh

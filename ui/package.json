@@ -11,7 +11,8 @@
   "scripts": {
     "build": "npm run typecheck && vite build && node scripts/gzip-dist.ts",
     "typecheck": "tsc --noEmit",
-    "names": "node scripts/gen-pgn-names.ts"
+    "names": "node scripts/gen-pgn-names.ts",
+    "check": "npm run typecheck && vite build && node scripts/check-dist.ts"
   },
   "dependencies": {
     "preact": "11.2.0"

@@ -39,8 +39,8 @@ const DIRS: { key: DirKey; title: string; from: string }[] = [
 
 const MODE_HELP: Record<Mode, string> = {
   pass_all: "Every frame crosses. Pick allow or block to filter.",
-  allow: "Only the ticked PGNs cross, plus network management.",
-  block: "Everything crosses except the ticked PGNs.",
+  allow: "Only the ticked PGNs cross (from the sources below, if any), plus network management.",
+  block: "Everything crosses except the ticked PGNs (from the sources below, if any).",
 };
 
 const nameOf = (pgn: number) => NAMES[String(pgn)] ?? "";
@@ -77,8 +77,10 @@ function pgnFromInput(text: string): number | null {
   if (m?.[1]) return Number(m[1]);
   const t = text.trim().toLowerCase();
   if (!t) return null;
-  const hit = Object.entries(NAMES).find(([, n]) => n.toLowerCase() === t);
-  return hit ? Number(hit[0]) : null;
+  // Some names are shared (proprietary PGNs of the same makers); a name that
+  // fits more than one number is not a choice the page can make.
+  const hits = Object.entries(NAMES).filter(([, n]) => n.toLowerCase() === t);
+  return hits.length === 1 && hits[0] ? Number(hits[0][0]) : null;
 }
 
 /** BridgeFilter::add_pgn's rule: a PDU1 PGN never has a destination byte. */
@@ -93,15 +95,18 @@ export function BridgePage() {
   const [saved, setSaved] = useState<Record<DirKey, Draft> | null>(null);
   const [drafts, setDrafts] = useState<Record<DirKey, Draft> | null>(null);
   const [msg, setMsg] = useState("");
+  const [pollErr, setPollErr] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const loadConfig = () =>
+  /** Reads the stored settings. `only` refreshes one direction's draft and
+   * keeps the other's unsaved edits. */
+  const loadConfig = (only?: DirKey) =>
     get<ConfigDoc>("/config?ns=bridge").then((d) => {
       const c = d["bridge"] ?? {};
       const s = { a_to_b: draftOf(c, "a_to_b"), b_to_a: draftOf(c, "b_to_a") };
       setSaved(s);
-      setDrafts(s);
+      setDrafts((cur) => (only && cur ? { ...cur, [only]: s[only] } : s));
     }, (e: unknown) => setMsg(errText(e)));
 
   useEffect(() => {
@@ -115,8 +120,9 @@ export function BridgePage() {
         if (stop) return;
         setStatus(st);
         setSeen(sn);
+        setPollErr("");
       } catch (e) {
-        if (!stop) setMsg(errText(e));
+        if (!stop) setPollErr(errText(e));
       }
       if (!stop) timer = setTimeout(() => void poll(), 3000);
     };
@@ -137,7 +143,7 @@ export function BridgePage() {
       const r = await put<PutResult>("/config", {
         bridge: { [`${key}_mode`]: d.mode, [`${key}_pgns`]: pgns, [`${key}_sources`]: d.sources.trim() },
       });
-      await loadConfig();
+      await loadConfig(key);
       setOk(r.changed.length ? "Saved. The filter applies now; no restart needed." : "No change.");
     } catch (e) {
       setMsg(errText(e));
@@ -151,6 +157,7 @@ export function BridgePage() {
     <>
       <h1>Bridge</h1>
       <Msg text={msg} />
+      <Msg text={pollErr} />
       <Msg text={ok} kind="ok" />
       {status && !status.running && (
         <Msg kind="warn" text="The bridge is switched on but not running. The log says why (pins, bitrate, the second transceiver); the settings are under Config → Bus bridge." />
@@ -167,6 +174,7 @@ export function BridgePage() {
           key={dir.key}
           dir={dir}
           draft={drafts[dir.key]}
+          savedPgns={saved[dir.key].pgns}
           dirty={!same(drafts[dir.key], saved[dir.key])}
           counters={status?.[dir.key]}
           seen={seen?.[dir.key] ?? null}
@@ -186,6 +194,7 @@ export function BridgePage() {
 interface DirectionProps {
   dir: { key: DirKey; title: string; from: string };
   draft: Draft;
+  savedPgns: number[];
   dirty: boolean;
   counters: DirStatus | undefined;
   seen: SeenDir | null;
@@ -195,18 +204,23 @@ interface DirectionProps {
   onReset: () => void;
 }
 
-function Direction({ dir, draft, dirty, counters, seen, busy, onEdit, onSave, onReset }: DirectionProps) {
+function Direction({ dir, draft, savedPgns, dirty, counters, seen, busy, onEdit, onSave, onReset }: DirectionProps) {
   const [add, setAdd] = useState("");
   const [addErr, setAddErr] = useState("");
 
-  // Seen PGNs first, busiest at the top; listed ones the bus has not carried
-  // (yet) below them, so a list can be prepared before the device is fitted.
+  // Seen PGNs, then listed ones the bus has not carried (yet), so a list can
+  // be prepared before the device is fitted. Each part by number: an order
+  // by traffic would move rows under the cursor between two polls. A listed
+  // PGN stays until the next save even when unticked, so a slip can be undone.
   const rows = useMemo(() => {
     const bySeen = new Map((seen?.pgns ?? []).map((r) => [r[0], r]));
-    const listed = draft.pgns.filter((p) => !bySeen.has(p)).sort((a, b) => a - b);
-    const seenRows = [...bySeen.values()].sort((a, b) => b[1] - a[1]);
-    return [...seenRows.map((r) => ({ pgn: r[0], row: r as SeenRow | null })), ...listed.map((pgn) => ({ pgn, row: null }))];
-  }, [seen, draft.pgns]);
+    const listed = [...new Set([...savedPgns, ...draft.pgns])].filter((p) => !bySeen.has(p));
+    const byNumber = (a: number, b: number) => a - b;
+    return [
+      ...[...bySeen.keys()].sort(byNumber).map((pgn) => ({ pgn, row: bySeen.get(pgn) ?? null })),
+      ...listed.sort(byNumber).map((pgn) => ({ pgn, row: null as SeenRow | null })),
+    ];
+  }, [seen, savedPgns, draft.pgns]);
 
   const filtering = draft.mode !== "pass_all";
   const tick = draft.mode === "block" ? "Block" : "Pass";
@@ -215,7 +229,7 @@ function Direction({ dir, draft, dirty, counters, seen, busy, onEdit, onSave, on
 
   function addPgn() {
     const pgn = pgnFromInput(add);
-    if (pgn === null || !validPgn(pgn)) { setAddErr("Not a PGN. Type its number, or pick a name from the list."); return; }
+    if (pgn === null || !validPgn(pgn)) { setAddErr("Not one PGN. Type its number, or pick a line from the list."); return; }
     if (ALWAYS.has(pgn)) { setAddErr(`${pgn} is network management and always crosses.`); return; }
     if (!draft.pgns.includes(pgn)) {
       if (draft.pgns.length >= MAX_PGNS) { setAddErr(`A direction holds at most ${MAX_PGNS} PGNs.`); return; }
