@@ -163,6 +163,23 @@ jobs:
             echo "idf_moved=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The web UI bundle is built from espOS's UI sources plus ui/, so a new
+      # espOS changes it, and CI fails a bump whose committed bundle is stale.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.target.outputs.skip == 'false'
+        with:
+          # 24, as in CI: another Node could gzip to different bytes.
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Rebuild the web UI
+        if: steps.target.outputs.skip == 'false'
+        working-directory: ui
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+
       # continue-on-error: a key whose App is not installed on this repository
       # answers 404, and the bump must still go out with the workflow token.
       - name: Get the App token for the PR
@@ -202,7 +219,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git add espos .idf-version
+          git add espos .idf-version ui/dist-gz
           # fix: so release-please cuts a patch release once this merges.
           git commit --quiet -m "fix: bump espOS to $TAG" \
             -m "Moves the espos submodule from $OLD_DESC to $TAG."

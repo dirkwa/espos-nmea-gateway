@@ -144,6 +144,24 @@ device's PGNs on its own side, or bring an engine's J1939 bus alongside.
 * **Never two bridges** between the same two buses: they pass every frame
   round in a loop.
 
+### The Bridge page
+
+With the bridge on, the web UI gets a **Bridge** tab with one table per
+direction: every PGN that side has carried since boot, with its name, how
+many frames came, how many the filter held back, the last source address and
+when it was last seen, plus the PGNs already listed that have not turned up
+yet. Pick the mode, tick the PGNs to pass (`allow`) or to block (`block`),
+add one by number or by name, and save; it writes the same settings the
+**Bus bridge** page shows as text. Network-management PGNs are marked
+*always*, because they cross in every mode. The table holds 96 PGNs per side;
+frames of further PGNs are counted below it.
+
+The names come from [canboat](https://github.com/canboat/canboat)'s PGN list
+and live only in the page (`ui/src/pgn-names.json`, regenerated with
+`npm run names` in `ui/`); the firmware knows numbers and decodes nothing.
+`http://<device>/api/v1/bridge/pgns` gives the same table as rows of
+`[pgn, frames, filtered, source, age_ms]`.
+
 A setting that does not parse (a PGN out of range, too many entries) closes
 that direction to everything but network management until it is fixed, and
 the log names the setting. `http://<device>/api/v1/bridge` shows the second
@@ -158,7 +176,8 @@ messages need.
 ## Build
 
 Needs ESP-IDF exactly `v6.1.1` (pinned in `.idf-version`, equal to the espOS
-submodule's pin) and nothing else: the espOS web UI is a committed bundle.
+submodule's pin) and nothing else: the web UI is a committed bundle
+(`ui/dist-gz`).
 
 ```sh
 git clone --recursive https://github.com/dirkwa/espos-nmea-gateway
@@ -172,6 +191,15 @@ idf.py -B build-esp32c5 -p /dev/ttyACM0 flash monitor
 
 `scripts/build.sh` forwards to espOS's build wrapper: one build at a time per
 machine, half the cores, `nice`/`ionice`.
+
+The web UI is espOS's (`espos/ui`) plus the Bridge page (`ui/src`), and the
+firmware embeds `ui/dist-gz`. After changing either, or moving the espOS
+submodule, rebuild it with Node 24 and commit the result; CI fails when the
+committed bundle is stale, and the espOS tracking PRs rebuild it themselves.
+
+```sh
+cd ui && npm ci && npm run build
+```
 
 The default pins are Kconfig options (`main/Kconfig.projbuild`), for a build
 made for one board. The sdkconfig is assembled by espOS
@@ -210,7 +238,10 @@ The repository needs:
 espos/               espOS submodule: WiFi, config, web UI, SignalK, OTA,
                      and components/espos_n2k, where the bus code lives
 main/main.cpp        pins from the settings, receiver + transmitter + server
-main/bridge_mode.cpp the second bus, its filters and /api/v1/bridge
+main/bridge_mode.cpp the second bus, its filters, /api/v1/bridge and
+                     /api/v1/bridge/pgns
+ui/                  the web UI: espOS's pages plus the Bridge page, built
+                     into ui/dist-gz
 main/config/can.json the "NMEA 2000 bus" settings page
 main/config/bridge.json the "Bus bridge" settings page
 main/Kconfig.projbuild  the default pins per chip

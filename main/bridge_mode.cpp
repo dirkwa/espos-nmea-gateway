@@ -13,14 +13,18 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <new>
 
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "espos_cfg_keys.h"
 #include "espos_config.h"
 #include "espos_httpd.h"
 #include "espos_n2k/bridge.h"
 #include "espos_n2k/bridge_filter.h"
+#include "espos_n2k/pgn_seen.h"
 #include "pins.h"
 
 namespace nmea_gw {
@@ -150,6 +154,47 @@ esp_err_t get_bridge(httpd_req_t* req) {
   return espos_httpd_send_json(req, "200 OK", json);
 }
 
+/* GET /api/v1/bridge/pgns: what has arrived on each side since boot, for
+ * the filter page. Rows are [pgn, frames, filtered, last source, age ms],
+ * compact because a busy bus fills all 96 rows on both sides. Names are not
+ * here: the page carries canboat's, and the firmware decodes nothing. Sent in
+ * chunks so the httpd task never holds the whole document. */
+esp_err_t get_bridge_pgns(httpd_req_t* req) {
+  Bridge* bridge = s_bridge.load();
+  if (!bridge) {
+    return espos_httpd_send_json(req, "200 OK", "{\"a_to_b\":null,\"b_to_a\":null}");
+  }
+  constexpr size_t kMax = espos_n2k::PgnSeenTable::kMaxPgns;
+  std::unique_ptr<espos_n2k::SeenPgn[]> rows(new (std::nothrow) espos_n2k::SeenPgn[kMax]);
+  if (!rows) {
+    return espos_httpd_send_error(req, "503 Service Unavailable", "no_memory",
+                                  "no memory for the table");
+  }
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  const int64_t now = esp_timer_get_time();
+  char line[96];
+  bool first_dir = true;
+  for (const DirectionKeys& d : kDirections) {
+    uint32_t overflow = 0;
+    const size_t n = bridge->seen(d.dir, rows.get(), kMax, &overflow);
+    snprintf(line, sizeof line, "%s\"%s\":{\"overflow\":%" PRIu32 ",\"pgns\":[",
+             first_dir ? "{" : "]},", d.name, overflow);
+    first_dir = false;
+    if (httpd_resp_sendstr_chunk(req, line) != ESP_OK) return ESP_FAIL;
+    for (size_t i = 0; i < n; ++i) {
+      const espos_n2k::SeenPgn& r = rows[i];
+      const int64_t age_ms = now > r.last_us ? (now - r.last_us) / 1000 : 0;
+      snprintf(line, sizeof line,
+               "%s[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%u,%" PRId64 "]", i ? "," : "", r.pgn,
+               r.frames, r.filtered, (unsigned)r.last_source, age_ms);
+      if (httpd_resp_sendstr_chunk(req, line) != ESP_OK) return ESP_FAIL;
+    }
+  }
+  if (httpd_resp_sendstr_chunk(req, "]}}") != ESP_OK) return ESP_FAIL;
+  return httpd_resp_sendstr_chunk(req, nullptr);
+}
+
 }  // namespace
 
 bool bridge_enabled() {
@@ -168,8 +213,14 @@ void bridge_start(espos_n2k::TwaiReceiver* rx_a, espos_n2k::TwaiTransmitter* tx_
       .handler = get_bridge,
       .user_ctx = nullptr,
   };
-  if (espos_httpd_register(&uri) != ESP_OK) {
-    ESP_LOGW(TAG, "GET /api/v1/bridge not registered");
+  static const httpd_uri_t pgns_uri = {
+      .uri = "/api/v1/bridge/pgns",
+      .method = HTTP_GET,
+      .handler = get_bridge_pgns,
+      .user_ctx = nullptr,
+  };
+  if (espos_httpd_register(&uri) != ESP_OK || espos_httpd_register(&pgns_uri) != ESP_OK) {
+    ESP_LOGW(TAG, "the bridge's endpoints are not all registered");
   }
 
   if (espos_n2k::kMaxBuses < 2) {

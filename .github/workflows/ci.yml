@@ -33,6 +33,35 @@ jobs:
             --schema-out /tmp/schema.json --c-out /tmp/gen.c --h-out /tmp/keys.h \
             main/config/can.json main/config/bridge.json
 
+  # The Bridge page and espOS's pages, built into ui/dist-gz and committed so
+  # a firmware build needs no Node. A UI change, or an espOS bump, that forgot
+  # to rebuild it would ship the old page without anyone noticing.
+  web-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # 24, matching what the bundle is built and committed with: another
+          # Node could gzip to different bytes and fail the check below with
+          # nothing wrong.
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+        working-directory: ui
+      - run: npm run build
+        working-directory: ui
+      - name: committed UI bundle is fresh
+        run: |
+          git add -N ui/dist-gz
+          git diff --exit-code --stat ui/dist-gz || {
+            echo "::error::ui/dist-gz is stale: run 'npm ci && npm run build' in ui/ with Node 24 and commit the bundle"; exit 1; }
+
   firmware:
     runs-on: ubuntu-latest
     strategy:
