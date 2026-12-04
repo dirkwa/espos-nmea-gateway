@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0 (2026-12-04)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Added
+* feat: bus bridge with a filter per direction by @dirkwa in https://github.com/dirkwa/espos-nmea-gateway/pull/39
+* feat(bridge): filter page with named pgns by @dirkwa in https://github.com/dirkwa/espos-nmea-gateway/pull/44
+### Fixed
+* fix: bump espOS to v0.36.0 by @github-actions[bot] in https://github.com/dirkwa/espos-nmea-gateway/pull/41
+* fix: bump espOS to v0.37.0 by @signalk-espos-bot[bot] in https://github.com/dirkwa/espos-nmea-gateway/pull/46
+
+## New Contributors
+* @signalk-espos-bot[bot] made their first contribution in https://github.com/dirkwa/espos-nmea-gateway/pull/46
+
+**Full Changelog**: https://github.com/dirkwa/espos-nmea-gateway/compare/v0.2.1...v0.3.0
+
 ## [0.2.1](https://github.com/dirkwa/espos-nmea-gateway/compare/v0.2.0...v0.2.1) (2026-11-22)
 
 
