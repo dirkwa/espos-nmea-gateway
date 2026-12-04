@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <title>Bus bridge wiring: ESP32-C5 with two SN65HVD230 CAN boards</title>
+  <rect width="1000" height="640" fill="#ffffff"/>
+  <style>
+    .box{fill:#f6f8fa;stroke:#24292f;stroke-width:2}
+    .hat{fill:#eef6ff;stroke:#0550ae;stroke-width:2}
+    .seg{fill:#fff8e6;stroke:#9a6700;stroke-width:2}
+    .t{fill:#24292f}
+    .s{fill:#57606a;font-size:12px}
+    .h{font-weight:bold;font-size:16px}
+    .w{fill:none;stroke-width:2.5}
+    .tx{stroke:#cf222e}.rx{stroke:#1a7f37}.v{stroke:#bc4c00}.g{stroke:#24292f}
+    .ch{stroke:#8c959f}.cl{stroke:#0969da}
+  </style>
+
+  <!-- ESP32-C5 -->
+  <rect class="box" x="40" y="170" width="250" height="300" rx="8"/>
+  <text class="t h" x="60" y="198">ESP32-C5 dev kit</text>
+  <text class="s" x="60" y="216">two TWAI controllers, 3.3 V logic</text>
+  <g class="t">
+    <text x="200" y="258" text-anchor="end">GPIO 4  TX A</text>
+    <text x="200" y="288" text-anchor="end">GPIO 5  RX A</text>
+    <text x="200" y="348" text-anchor="end">GPIO 23  TX B</text>
+    <text x="200" y="378" text-anchor="end">GPIO 24  RX B</text>
+    <text x="200" y="418" text-anchor="end">3V3</text>
+    <text x="200" y="448" text-anchor="end">GND</text>
+  </g>
+  <g fill="#24292f">
+    <circle cx="290" cy="253" r="4"/><circle cx="290" cy="283" r="4"/>
+    <circle cx="290" cy="343" r="4"/><circle cx="290" cy="373" r="4"/>
+    <circle cx="290" cy="413" r="4"/><circle cx="290" cy="443" r="4"/>
+  </g>
+  <text class="s" x="60" y="500">Power on the bench: USB-C.</text>
+  <text class="s" x="60" y="518">On the boat: a 12 V to 5 V converter from</text>
+  <text class="s" x="60" y="536">bus A's NET-S / NET-C into the kit's 5V pin.</text>
+
+  <!-- HAT A -->
+  <rect class="hat" x="470" y="60" width="200" height="190" rx="8"/>
+  <text class="t h" x="485" y="86">CAN board A</text>
+  <text class="s" x="485" y="104">SN65HVD230 transceiver</text>
+  <g class="t">
+    <text x="485" y="138">CANTX (D)</text><text x="485" y="163">CANRX (R)</text>
+    <text x="485" y="188">3V3</text><text x="485" y="213">GND</text>
+    <text x="655" y="150" text-anchor="end">CANH</text><text x="655" y="190" text-anchor="end">CANL</text>
+  </g>
+  <text class="s" x="560" y="238">120 Ω jumper: on</text>
+
+  <!-- HAT B -->
+  <rect class="hat" x="470" y="330" width="200" height="190" rx="8"/>
+  <text class="t h" x="485" y="356">CAN board B</text>
+  <text class="s" x="485" y="374">SN65HVD230 transceiver</text>
+  <g class="t">
+    <text x="485" y="408">CANTX (D)</text><text x="485" y="433">CANRX (R)</text>
+    <text x="485" y="458">3V3</text><text x="485" y="483">GND</text>
+    <text x="655" y="420" text-anchor="end">CANH</text><text x="655" y="460" text-anchor="end">CANL</text>
+  </g>
+  <text class="s" x="560" y="508">120 Ω jumper: on</text>
+
+  <!-- logic wires A -->
+  <path class="w tx" d="M290 253 H380 V133 H470"/>
+  <path class="w rx" d="M290 283 H395 V158 H470"/>
+  <!-- logic wires B -->
+  <path class="w tx" d="M290 343 H380 V403 H470"/>
+  <path class="w rx" d="M290 373 H395 V428 H470"/>
+  <!-- power -->
+  <path class="w v" d="M290 413 H420 V183 H470 M420 413 V453 H470"/>
+  <path class="w g" d="M290 443 H440 V208 H470 M440 443 V478 H470"/>
+  <circle cx="420" cy="413" r="4" fill="#bc4c00"/><circle cx="440" cy="443" r="4" fill="#24292f"/>
+
+  <!-- segment A -->
+  <rect class="seg" x="760" y="60" width="210" height="190" rx="8"/>
+  <text class="t h" x="775" y="86">Bus A: NMEA 2000</text>
+  <text class="s" x="775" y="104">250 kbit/s</text>
+  <g class="t"><text x="775" y="150">NET-H (white)</text><text x="775" y="190">NET-L (blue)</text></g>
+  <text class="s" x="775" y="222">Bench: 120 Ω at the far end.</text>
+  <text class="s" x="775" y="238">Boat: a drop cable, no jumper.</text>
+  <path class="w ch" d="M670 145 H760"/><path class="w cl" d="M670 185 H760"/>
+
+  <!-- segment B -->
+  <rect class="seg" x="760" y="330" width="210" height="190" rx="8"/>
+  <text class="t h" x="775" y="356">Bus B: second segment</text>
+  <text class="s" x="775" y="374">NMEA 2000 or J1939</text>
+  <g class="t"><text x="775" y="420">CAN H</text><text x="775" y="460">CAN L</text></g>
+  <text class="s" x="775" y="492">120 Ω at the far end too.</text>
+  <text class="s" x="775" y="508">Own NET-S/NET-C supply.</text>
+  <path class="w ch" d="M670 415 H760"/><path class="w cl" d="M670 455 H760"/>
+
+  <!-- legend -->
+  <g font-size="12" class="t">
+    <line class="w tx" x1="40" y1="590" x2="70" y2="590"/><text x="78" y="594">TX</text>
+    <line class="w rx" x1="120" y1="590" x2="150" y2="590"/><text x="158" y="594">RX</text>
+    <line class="w v" x1="200" y1="590" x2="230" y2="590"/><text x="238" y="594">3.3 V</text>
+    <line class="w g" x1="290" y1="590" x2="320" y2="590"/><text x="328" y="594">GND</text>
+    <line class="w ch" x1="380" y1="590" x2="410" y2="590"/><text x="418" y="594">CAN H</text>
+    <line class="w cl" x1="480" y1="590" x2="510" y2="590"/><text x="518" y="594">CAN L</text>
+  </g>
+  <text class="s" x="40" y="620">Not isolated: both segments share the C5's ground. For separation, use an isolated transceiver (ADM3053, or ISO1042 with an isolated DC/DC) on bus B.</text>
+</svg>
