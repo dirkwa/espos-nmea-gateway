@@ -30,6 +30,7 @@ for (const p of db.PGNs) byPgn.set(p.PGN, [...(byPgn.get(p.PGN) ?? []), p]);
 // (Request To Send, Clear To Send ...). The page wants what the number is.
 const OVERRIDES: Record<number, string> = {
   126208: "Group Function", // its variants share only "NMEA - "
+  129808: "DSC Call Information", // distress, relay and routine calls
 };
 const RANGE = /^0x[0-9A-F]+(\s*-\s*0x[0-9A-F]+)?:\s*/i;
 
@@ -47,6 +48,9 @@ function nameOf(pgn: number, variants: CanboatPgn[]): string {
     const cut = common.lastIndexOf(" - ");
     if (cut >= 8) return common.slice(0, cut);
     if (fallback) return fallback;
+    // "Maker: message" for every variant: a proprietary PGN without a
+    // generic entry. Anything else is named by its first variant.
+    if (!own.every((d) => /^[^:]+: /.test(d))) return first;
     const makers = [...new Set(own.map((d) => d.split(":")[0]?.trim() ?? ""))].filter(Boolean);
     return `Proprietary: ${makers.join(", ")}`;
   }

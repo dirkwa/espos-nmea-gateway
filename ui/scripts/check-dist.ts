@@ -8,10 +8,11 @@
 // committed.
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
-const src = new URL("../dist/", import.meta.url).pathname;
-const dst = new URL("../dist-gz/", import.meta.url).pathname;
+const src = fileURLToPath(new URL("../dist/", import.meta.url));
+const dst = fileURLToPath(new URL("../dist-gz/", import.meta.url));
 
 async function walk(dir: string): Promise<string[]> {
   const out: string[] = [];

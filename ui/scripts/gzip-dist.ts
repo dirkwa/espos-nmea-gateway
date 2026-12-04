@@ -6,10 +6,11 @@
 // build needs no Node; CI rebuilds it and fails if the commit forgot to.
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const src = new URL("../dist/", import.meta.url).pathname;
-const dst = new URL("../dist-gz/", import.meta.url).pathname;
+const src = fileURLToPath(new URL("../dist/", import.meta.url));
+const dst = fileURLToPath(new URL("../dist-gz/", import.meta.url));
 
 async function walk(dir: string): Promise<string[]> {
   const out: string[] = [];

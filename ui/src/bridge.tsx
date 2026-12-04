@@ -73,8 +73,14 @@ function fmtAge(ms: number): string {
 
 /** A typed entry: "127245", or a line picked from the list ("127245 Rudder"). */
 function pgnFromInput(text: string): number | null {
-  const m = /^\s*(\d{1,6})\b/.exec(text);
-  if (m?.[1]) return Number(m[1]);
+  const m = /^\s*(\d{1,6})(?:\s+(.*?))?\s*$/.exec(text);
+  if (m?.[1]) {
+    // A number alone, or the list's line for that number; "127245.5" or a
+    // number with another PGN's name is not a choice to guess at.
+    const name = m[2];
+    if (name === undefined || name.toLowerCase() === nameOf(Number(m[1])).toLowerCase()) return Number(m[1]);
+    return null;
+  }
   const t = text.trim().toLowerCase();
   if (!t) return null;
   // Some names are shared (proprietary PGNs of the same makers); a name that
@@ -223,6 +229,8 @@ function Direction({ dir, draft, savedPgns, dirty, counters, seen, busy, onEdit,
   }, [seen, savedPgns, draft.pgns]);
 
   const filtering = draft.mode !== "pass_all";
+  // Edits wait for a save in flight, whose reload would overwrite them.
+  const locked = !filtering || busy;
   const tick = draft.mode === "block" ? "Block" : "Pass";
   const toggle = (pgn: number, on: boolean) =>
     onEdit({ pgns: on ? [...draft.pgns, pgn] : draft.pgns.filter((p) => p !== pgn) });
@@ -248,7 +256,7 @@ function Direction({ dir, draft, savedPgns, dirty, counters, seen, busy, onEdit,
       )}
       <div class="row">
         <label>Mode{" "}
-          <select value={draft.mode} onChange={(e) => onEdit({ mode: (e.target as HTMLSelectElement).value as Mode })}>
+          <select value={draft.mode} disabled={busy} onChange={(e) => onEdit({ mode: (e.target as HTMLSelectElement).value as Mode })}>
             <option value="pass_all">pass all</option>
             <option value="allow">allow listed</option>
             <option value="block">block listed</option>
@@ -256,6 +264,13 @@ function Direction({ dir, draft, savedPgns, dirty, counters, seen, busy, onEdit,
         </label>
         <span class="small muted">{MODE_HELP[draft.mode]}</span>
       </div>
+      {filtering && draft.pgns.length === 0 && draft.sources.trim() !== "" && (
+        // BridgeFilter: an empty PGN list matches every PGN once the source
+        // list names something.
+        <Msg kind="warn" text={draft.mode === "allow"
+          ? "No PGN ticked, so every PGN from the listed sources crosses."
+          : "No PGN ticked, so every PGN from the listed sources is blocked (network management still crosses)."} />
+      )}
 
       <table style="margin-top:.75rem">
         <thead>
@@ -277,7 +292,7 @@ function Direction({ dir, draft, savedPgns, dirty, counters, seen, busy, onEdit,
                       type="checkbox"
                       aria-label={`${tick} ${pgn}`}
                       checked={draft.pgns.includes(pgn)}
-                      disabled={!filtering || (!draft.pgns.includes(pgn) && draft.pgns.length >= MAX_PGNS)}
+                      disabled={locked || (!draft.pgns.includes(pgn) && draft.pgns.length >= MAX_PGNS)}
                       onChange={(e) => toggle(pgn, (e.target as HTMLInputElement).checked)}
                     />
                   )}
@@ -303,12 +318,12 @@ function Direction({ dir, draft, savedPgns, dirty, counters, seen, busy, onEdit,
           list="pgn-names"
           placeholder="Add a PGN: number or name"
           value={add}
-          disabled={!filtering}
+          disabled={locked}
           onInput={(e) => setAdd((e.target as HTMLInputElement).value)}
           onKeyDown={(e) => { if (e.key === "Enter") addPgn(); }}
           style="flex:1;min-width:12rem"
         />
-        <button disabled={!filtering || !add.trim()} onClick={addPgn}>Add</button>
+        <button disabled={locked || !add.trim()} onClick={addPgn}>Add</button>
       </div>
       <Msg text={addErr} kind="warn" />
 
@@ -319,7 +334,7 @@ function Direction({ dir, draft, savedPgns, dirty, counters, seen, busy, onEdit,
             inputMode="numeric"
             placeholder="all"
             value={draft.sources}
-            disabled={!filtering}
+            disabled={locked}
             onInput={(e) => onEdit({ sources: (e.target as HTMLInputElement).value })}
           />
         </label>
