@@ -167,7 +167,7 @@ jobs:
       # espOS changes it, and CI fails a bump whose committed bundle is stale.
       # continue-on-error: an espOS whose UI no longer fits the Bridge page
       # still gets its PR, which says so, and CI's web-ui job shows what broke.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.target.outputs.skip == 'false'
         continue-on-error: true
         with:
