@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 (2026-12-08)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Fixed
+* fix: bump espOS to v0.38.0 by @signalk-espos-bot[bot] in https://github.com/dirkwa/espos-nmea-gateway/pull/49
+
+
+**Full Changelog**: https://github.com/dirkwa/espos-nmea-gateway/compare/v0.3.0...v0.3.1
+
 ## 0.3.0 (2026-12-04)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
