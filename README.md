@@ -226,8 +226,10 @@ The repository needs:
   before the rename and stays, so existing keys keep working). A release built
   without it uses a throwaway key: it installs over USB and then refuses every
   OTA.
-* Optional: the `DOCKERHUB_USERNAME` variable and the `DOCKERHUB_TOKEN` secret,
-  so builds pull the ESP-IDF image logged in rather than under the anonymous
+* Optional: the `DOCKERHUB_USERNAME` variable and the `DOCKERHUB_TOKEN` secret.
+  Builds take the ESP-IDF image from espOS's mirror on ghcr.io; these only
+  matter when the mirror pull fails (usually a version it lacks), so that the
+  fallback pull from Docker Hub runs logged in rather than under the anonymous
   rate limit.
 * Optional: `RELEASE_APP_PRIVATE_KEY`, for the espOS tracking PRs and to tell
   the registry about a new release straight away.
